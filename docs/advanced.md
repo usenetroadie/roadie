@@ -68,6 +68,19 @@ Places roadie never touches:
 
   If Compose cannot read the file, roadie stops and names it. Fix it or rename it, then run the
   command again.
+
+  The same file can pin a newer version of a service than roadie has tested, if you cannot wait
+  for the next roadie release. That is at your own risk. For example AIOMetadata:
+
+  ```yaml
+  services:
+    aiometadata:
+      image: ghcr.io/cedya77/aiometadata:4.2.3
+  ```
+
+  Then `cd /opt/roadie/stack && sudo docker compose up -d aiometadata`. Your pin wins over
+  roadie's updates, also when a later roadie ships a newer version, so remove it again once
+  roadie has caught up.
 - `/opt/roadie/stack/config/traefik/dynamic/<your-name>.yml`: your own Traefik routes. Traefik
   reads every `.yml` file in that folder. roadie only writes `dynamic/roadie.yml`. Traefik watches
   the folder, so a change there works at once. Give your routers, services and middlewares names
@@ -151,6 +164,14 @@ services and movie collections; show or hide rows under *Addons → Catalogs*. M
 Set the addon up on its website, copy its address (ends with `manifest.json`), load your
 configuration in AIOStreams and add it under *Addons* with *Using an addon that isn't in the
 Marketplace?*. roadie leaves it alone.
+
+## Tailscale
+
+[Tailscale](https://tailscale.com) works next to roadie, for example to log in by SSH over your
+own private network. Install it with the instructions on its website, run `sudo tailscale up`,
+then log in with `ssh <your admin user>@<the server's Tailscale name>`. roadie leaves Tailscale
+alone and keeps the normal SSH port open, so you cannot lock yourself out. Your player apps
+still use the public addon address: they do not need Tailscale.
 
 ## Unattended setup
 

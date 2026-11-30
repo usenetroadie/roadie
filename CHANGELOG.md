@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
+## 0.7.1 – 2026-11-30
+
+- AIOMetadata 4.2.3, Prowlarr 3.1, Redis 8.12.0 and Traefik 3.7.20 (fixes three security issues).
+- [Advanced](docs/advanced.md) shows how to pin a newer version of a service yourself, and how to
+  use Tailscale next to roadie.
+
 ## 0.7.0 – 2026-11-30
 
 - *Backups* in the menu: create one now, restore one or delete one. The main menu stays short.
