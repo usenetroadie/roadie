@@ -41,15 +41,17 @@ without roadie.
 ## What you get
 
 - AIOStreams with its built-in Usenet streaming and Prowlarr for your indexers, with your
-  languages first and recent, complete releases ranked higher
+  languages first and recent, complete releases ranked higher; Easynews too, if you have it
 - with several indexers, the main ones are searched first and the others only when too little is found
 - catalogs on the start page, and with a free TMDB key your own [AIOMetadata](https://github.com/cedya77/aiometadata)
-- one addon address per person, each with their own languages and quality if wanted
+- one addon address per person, each with their own languages and quality and their own catalogs if wanted
+- a menu for everyday changes: people, providers and indexers, settings, backups. What you change
+  yourself in AIOStreams stays when roadie updates the configuration
 - HTTPS on a free DuckDNS name or your own domain, and a passkey login in front of every settings page
 - SSH with keys only (switched on once your key login worked), a firewall, fail2ban and automatic
   security updates
-- push messages when something breaks, encrypted weekly backups you can download in the browser,
-  updates only to tested versions
+- push messages when something breaks, encrypted weekly backups you can download in the browser
+  and restore from the menu, updates only to tested versions
 - `sudo roadie help`: what to do next, what to do when something does not work, and every service,
   port, file and scheduled job on your server, and why
 

@@ -660,3 +660,20 @@ class OwnCatalogsSwitchTest(unittest.TestCase):
     def test_hand_made_address_stays(self):
         url = self.run_sync("http://aiometadata:3232/stremio/HANDMADE/manifest.json", "OWN", True, {})
         self.assertIn("/HANDMADE/", url)
+
+
+class StaleOptionRepairTest(unittest.TestCase):
+    def test_update_removes_a_stale_roadie_tag_filter_and_nothing_else(self):
+        from roadie.aiostreams import people as P
+        current = {"presets": [{"type": "prowlarr", "instanceId": "roadieprowlarr", "enabled": True,
+                                "options": {"name": "Prowlarr", "tags": "roadie-main"}}],
+                   "preferredLanguages": ["French"]}
+        record = {"roadieprowlarr": {"name": P.fingerprint("Prowlarr"), "tags": P.fingerprint("roadie-main")}}
+        config = {"presets": [{"type": "prowlarr", "instanceId": "roadieprowlarr", "enabled": True,
+                               "options": {"name": "Prowlarr"}}], "preferredLanguages": ["German"]}
+        api = mock.Mock()
+        api.get_user.return_value = copy.deepcopy(current)
+        P.update_keeping_own(api, "u", "p", config, sections=[], readd=set(), write_presets=False, record=record)
+        written = api.update_user.call_args.args[2]
+        self.assertEqual(written["presets"][0]["options"], {"name": "Prowlarr"})
+        self.assertEqual(written["preferredLanguages"], ["French"])  # an update writes nothing else

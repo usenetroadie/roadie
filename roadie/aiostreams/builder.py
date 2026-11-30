@@ -199,7 +199,7 @@ def _merge_options(iid: str, current: dict, new: dict, record: dict) -> dict:
     """The options of one wizard preset. `record` holds per option a fingerprint of the value the
     wizard wrote last; a current value that differs from it was changed by hand and stays. An option
     seen for the first time counts as written now (so a value that differs already is the user's).
-    Options only the user set stay too."""
+    Options only the user set stay too; one the wizard set and no longer wants goes, unless changed."""
     seen = record.setdefault(iid, {})
     out = dict(current)
     for key, value in new.items():
@@ -208,6 +208,10 @@ def _merge_options(iid: str, current: dict, new: dict, record: dict) -> dict:
             continue  # changed by hand
         out[key] = value
         seen[key] = fingerprint(value)
+    for key in [k for k in seen if k not in new]:  # the wizard set it and no longer wants it
+        if key not in current or fingerprint(current[key]) == seen[key]:
+            out.pop(key, None)
+            del seen[key]
     return out
 
 

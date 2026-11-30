@@ -97,12 +97,29 @@ def update_keeping_own(api: AioClient, uuid: str, password: str, config: dict, s
         swap = [p for p in config["presets"] if p["instanceId"] == slot_new]
         swap += [p for p in current["presets"] if _ours(p) and p["instanceId"] != slot_now]
         _merge_rows(merged, current, config, merge_presets(current["presets"], swap, record=record), {slot_new})
+    if record is not None and not write_presets:
+        _drop_stale_options(merged, config, record)
     if meta_url and record is not None:
         _point_metadata(merged, record, *meta_url)
     if "parentConfig" in config and (write_parent or "parentConfig" not in current):
         merged["parentConfig"] = copy.deepcopy(config["parentConfig"])
     if merged != current:  # a plain resume changes nothing: save the rate-limited call
         api.update_user(uuid, password, merged)
+
+
+def _drop_stale_options(merged: dict, config: dict, record: dict) -> None:
+    """Also when nothing else is written: an option the wizard set inside its preset, no longer
+    wants and nobody changed goes (a stale "roadie-main" tag filter found no streams at all)."""
+    wanted = {p["instanceId"]: p.get("options") or {} for p in config.get("presets") or []}
+    for p in merged.get("presets") or []:
+        iid = p.get("instanceId")
+        seen, options = record.get(iid), p.get("options")
+        if iid not in wanted or not seen or options is None:
+            continue
+        for key in [k for k in seen if k not in wanted[iid]]:
+            if key not in options or fingerprint(options[key]) == seen[key]:
+                options.pop(key, None)
+                del seen[key]
 
 
 def _point_metadata(merged: dict, record: dict, wanted: str, roadies: set[str]) -> None:

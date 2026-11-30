@@ -45,12 +45,18 @@ can log them (not on Debian 12); downloads from the status page are always seen.
 
 ## Go back to an older backup
 
-On the same server, for example after a change you want to undo: `sudo roadie` → *Restore a
-backup*. Pick the backup, paste your private backup key (it starts with `AGE-SECRET-KEY-`), read
+On the same server, for example after a change you want to undo: `sudo roadie` → *Backups* →
+*Restore a backup*. Pick the backup, paste your private backup key (it starts with `AGE-SECRET-KEY-`), read
 the warning and type `restore`. roadie checks the key before it changes anything, makes a backup
 of the current state first (so you can go back again), stops the services, puts the backup in
 place and starts everything again from it. SSH stays as it is. Everything since that backup is
 lost: settings, people, the AIOStreams and Prowlarr data.
+
+## Delete a backup
+
+`sudo roadie` → *Backups* → *Delete a backup*. roadie keeps the two newest backups anyway and
+deletes older ones after each new backup; this is for cleaning up by hand. The status page then
+offers the newest backup that is left.
 
 ## Move to a new server
 

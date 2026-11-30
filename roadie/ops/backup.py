@@ -172,6 +172,29 @@ def publish_latest(env: Env, archive: Path) -> None:
         print(t("backup.publish_failed"), type(exc).__name__)
 
 
+def delete(env: Env, archive: Path) -> None:
+    """Delete one backup and its checksum. The status page and "My access" then point at the
+    newest backup left (or none)."""
+    offered = published(env)
+    if offered is not None and offered.name == archive.name:
+        offered.unlink(missing_ok=True)
+    archive.unlink(missing_ok=True)
+    archive.with_name(archive.name + ".sha256").unlink(missing_ok=True)
+    left = sorted((p for p in backup_dir(env).glob("roadie-backup-*.tar.age") if p.is_file()),
+                  key=lambda p: p.stat().st_mtime)
+    info = env.load_json("backup.json")
+    if info.get("file") == str(archive):
+        if left:
+            newest = left[-1]
+            env.save_json("backup.json", {"file": str(newest), "size_mb": max(1, newest.stat().st_size // 1_000_000),
+                                          "time": datetime.datetime.fromtimestamp(newest.stat().st_mtime)
+                                          .isoformat(timespec="seconds")})
+        else:
+            env.save_json("backup.json", {})
+    if left and (offered is None or offered.name == archive.name):
+        publish_latest(env, left[-1])
+
+
 def published(env: Env) -> Path | None:
     """The backup the status page offers, if any."""
     folder = env.paths.stack_dir / PUBLISHED

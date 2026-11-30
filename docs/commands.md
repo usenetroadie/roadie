@@ -25,7 +25,11 @@
 
 After the setup, `sudo roadie` opens a menu: *Show my access details*, the login confirmation
 code, *Finish SSH setup* (until your key login worked), status, *Restart services*, *Manage people*,
-*Change settings*, backup, *Restore a backup*, updates, and *Help and how your server works*.
+*Usenet and indexers*, *Change settings*, *Backups* (create, restore, delete), updates, and *Help and how
+your server works*.
+
+*Usenet and indexers* adds, changes or removes one provider or indexer at a time, or sets your
+Easynews account. Only that part is written again; everything else stays.
 
 *Change settings* shows all your answers first and asks only the part you pick again, prefilled
 with the current values. The admin user stays; a new SSH key is added, old ones are kept.

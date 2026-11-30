@@ -407,3 +407,26 @@ class EasynewsTest(unittest.TestCase):
         flags = presets_for({"easynews"})
         self.assertTrue(flags["write"])
         self.assertIn("roadieeasynews", flags["readd"])
+
+
+class DroppedOptionTest(unittest.TestCase):
+    """An option roadie set and no longer wants goes (found live: the "roadie-main" tag filter
+    stayed after the fallback indexers were removed, so AIOStreams found no streams)."""
+
+    def preset(self, **options):
+        return [{"type": "prowlarr", "instanceId": "roadieprowlarr", "enabled": True, "options": options}]
+
+    def test_roadies_tag_filter_goes_when_the_split_ends(self):
+        record = {}
+        split = self.preset(name="Prowlarr", tags="roadie-main")
+        merge_presets(split, split, record=record)  # roadie wrote it with the tag
+        merged = merge_presets(split, self.preset(name="Prowlarr"), record=record)
+        self.assertNotIn("tags", merged[0]["options"])
+        self.assertNotIn("tags", record["roadieprowlarr"])
+
+    def test_a_tag_the_user_changed_stays(self):
+        record = {}
+        split = self.preset(name="Prowlarr", tags="roadie-main")
+        merge_presets(split, split, record=record)
+        mine = self.preset(name="Prowlarr", tags="anime")
+        self.assertEqual(merge_presets(mine, self.preset(name="Prowlarr"), record=record)[0]["options"]["tags"], "anime")

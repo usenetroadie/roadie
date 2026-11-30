@@ -136,14 +136,58 @@ def _menu(args, paths: Paths, ui: Prompter, gather, make_steps) -> int:
     actions = {
         "change": lambda env, ui: _locked(paths, ui, lambda: _setup(args, paths, ui, gather,
                                                                     make_steps, change=True)),
-        "backup": lambda env, ui: _locked(paths, ui, lambda: backup.run(env)),
+        "backups": lambda env, ui: _locked(paths, ui, lambda: _backups_menu(env, paths, ui, gather, make_steps)),
+        "usenet": lambda env, ui: _locked(paths, ui, lambda: _usenet_menu(env, paths, ui, gather, make_steps)),
         "update": lambda env, ui: _locked(paths, ui, lambda: _update(env, paths, ui, gather, make_steps, args)),
         "restart": lambda env, ui: _locked(paths, ui, lambda: menu.restart(env, ui)),
         "people": lambda env, ui: _locked(paths, ui, lambda: menu.people_menu(env, ui, menu.default_api)),
         "ssh": lambda env, ui: _locked(paths, ui, lambda: _finish_ssh(paths, ui, gather)),
-        "restore": lambda env, ui: _locked(paths, ui, lambda: _restore_menu(env, paths, ui, gather, make_steps)),
     }
     return menu.run(env, ui, actions, reload=lambda: common.load_env(paths))
+
+
+def _backups_menu(env, paths: Paths, ui: Prompter, gather, make_steps) -> int:
+    """Menu "Backups": create one now, restore one, delete one."""
+    from roadie.ops import backup
+    while True:
+        choice = ui.choose(t("backups.what"), [("create", t("backups.create")), ("restore", t("backups.restore")),
+                                               ("delete", t("backups.delete")), ("back", t("backups.back"))])
+        if choice == "back":
+            return EXIT_OK
+        if choice == "create":
+            return backup.run(env)
+        if choice == "restore":
+            return _restore_menu(env, paths, ui, gather, make_steps)
+        found = [p for p in backup.archives(env)]
+        if not found:
+            ui.warn(t("restore.none", dir=str(backup.backup_dir(env))))
+            continue
+        pick = ui.choose(t("backups.pick_delete"), [(str(p), p.name) for p in found] + [("back", t("backups.back"))])
+        if pick == "back":
+            continue
+        warning = "backups.delete_last_q" if len(found) == 1 else "backups.delete_q"
+        if ui.confirm(t(warning, name=Path(pick).name), default=False):
+            backup.delete(env, Path(pick))
+            ui.ok(t("backups.deleted", name=Path(pick).name))
+
+
+def _usenet_menu(env, paths: Paths, ui: Prompter, gather, make_steps) -> int:
+    """Menu "Usenet and indexers": one change, then applied like "Change settings" (only that
+    part is written)."""
+    from roadie import usenet_menu
+    state, secrets = State(paths.state_file), SecretStore(paths.secrets_file)
+    data = Answers.restore(state, secrets).to_dict(include_secrets=True)
+    data = {k: v for k, v in data.items() if not k.startswith("_")}
+    if not usenet_menu.manage(ui, data, questions.LiveChecks()):
+        return EXIT_OK
+    try:
+        answers = Answers.from_dict(data)
+    except AnswersInvalid as e:
+        ui.fail(t("cli.answers_invalid", count=len(e.errors)))
+        return EXIT_INVALID
+    ui.info(t("usenet.applying"))
+    redact = Redactor(answers.secret_values() + secrets.values())
+    return _run_setup(answers, paths, ui, gather, redact, False, make_steps, change=True)
 
 
 def _restore_menu(env, paths: Paths, ui: Prompter, gather, make_steps) -> int:

@@ -66,11 +66,6 @@ def _explain(env: Env, ui: Prompter) -> int:
     return explain.run(env, ui)
 
 
-def _backup(env: Env, ui: Prompter) -> int:
-    from roadie.ops import backup
-    return backup.run(env)
-
-
 def _people(env: Env, ui: Prompter) -> int:
     return people_menu(env, ui, default_api)
 
@@ -97,9 +92,9 @@ ITEMS: list[MenuItem] = [
     MenuItem("restart", "menu.restart", restart),
     MenuItem("doctor", "menu.doctor", _doctor),
     MenuItem("people", "menu.people", _people),
+    MenuItem("usenet", "menu.usenet", None),  # cli injects: it applies the change like "Change settings"
     MenuItem("change", "menu.change", None),  # cli injects the setup run
-    MenuItem("backup", "menu.backup", _backup),
-    MenuItem("restore", "menu.restore", None),  # cli injects the restore run
+    MenuItem("backups", "menu.backups", None),  # cli injects: create, restore, delete
     MenuItem("update", "menu.update", None),  # cli injects the update run
     MenuItem("explain", "menu.explain", lambda env, ui: _explain(env, ui), pause=False),
     MenuItem("uninstall", "menu.uninstall", _uninstall),  # last on purpose: not prominent

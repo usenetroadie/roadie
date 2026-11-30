@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
+## 0.7.0 – 2026-11-30
+
+- *Backups* in the menu: create one now, restore one or delete one. The main menu stays short.
+- *Usenet and indexers* in the menu: add, change or remove one provider or indexer at a time, or set
+  your Easynews account. Only that part is written again.
+- Removing your fallback indexers (also through *Change settings*) could leave the Prowlarr addon
+  filtering for a tag no indexer had any more, so AIOStreams found no streams. roadie now removes
+  settings it added and no longer needs, also on an update, unless you changed them yourself.
+
 ## 0.6.6 – 2026-11-29
 
 - After an update or a reboot the Indexers field of the Prowlarr addons in AIOStreams could stay

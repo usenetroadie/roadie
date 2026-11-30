@@ -219,8 +219,51 @@ def show_backbones(ui: Prompter, providers: list[dict]) -> None:
     ui.box(t("q.usenet.backbones.title"), lines)
 
 
-def ask_usenet(ui: Prompter, data: dict, checks) -> None:
+def ask_provider(ui: Prompter, checks, prev: dict, role: str, others: list[dict]) -> dict:
+    """One Usenet provider (checked live); `prev` prefills, `others` are the ones before it
+    (for the backbone warning)."""
     known = nntp.known_providers()
+
+    def ask():
+        pid = ui.choose(t("q.usenet.provider"), [(p["id"], p["name"]) for p in known]
+                        + [("other", t("q.usenet.not_listed"))],
+                        default=prev and prev.get("provider", "other"),
+                        footer=t("q.usenet.provider_footer"))
+        p = next((x for x in known if x["id"] == pid), {})
+        if p.get("host"):
+            host, port, tls = p["host"], p["port"], p["tls"]
+        else:
+            if p:
+                ui.info(t("q.usenet.host_help", name=p["name"]))
+            host = ui.ask(t("q.usenet.host"), default=prev.get("host"))
+            port = int(ui.ask(t("q.usenet.port"), default=str(prev.get("port", 563)),
+                              validate=lambda v: _int_or_none(v, 1, 65535)))
+            tls = ui.confirm(t("q.usenet.tls"), default=prev.get("tls", True))
+        user = ui.ask(t("q.usenet.username"), default=prev.get("username"))
+        same = host == prev.get("host")
+        return pid, host, port, tls, user, _ask_secret(ui, t("q.usenet.password"),
+                                                   prev.get("password") if same else None)
+
+    pid, host, port, tls, user, password = _checked(ui, ask, lambda pid, *rest: checks.nntp(*rest))
+    plan = int(ui.ask(t("q.usenet.plan_connections"),
+                      default=str(prev.get("plan_connections") or prev.get("connections", 20)),
+                      validate=lambda v: _int_or_none(v, 1, 100)))
+    conns = used_connections(plan)
+    ui.info(t("q.usenet.uses", count=conns))
+    if conns < FEW_CONNECTIONS:
+        ui.warn(t("q.usenet.few_connections"))
+    entry = {"host": host, "port": port, "tls": tls, "username": user, "password": password,
+             "connections": conns, "plan_connections": plan, "role": role}
+    if pid != "other":
+        entry["provider"] = pid
+    for backup, primary, level, network in nntp.same_backbone_warnings([*others, entry]):
+        if backup in (host, next((x["name"] for x in known if x["id"] == pid), None)):
+            key = "check.nntp.same_backbone" if level == "network" else "check.nntp.same_owner"
+            ui.warn(t(key, backup=backup, primary=primary, backbone=network))
+    return entry
+
+
+def ask_usenet(ui: Prompter, data: dict, checks) -> None:
     ui.info(t("q.usenet.list_source"))
     old = (_current(data, "usenet") or {}).get("providers") or []
     providers = []
@@ -228,49 +271,89 @@ def ask_usenet(ui: Prompter, data: dict, checks) -> None:
         role = "primary" if not providers else "backup"
         ui.info(t(f"q.usenet.role_{role}"))
         prev = old[len(providers)] if len(providers) < len(old) else {}
-
-        def ask():
-            pid = ui.choose(t("q.usenet.provider"), [(p["id"], p["name"]) for p in known]
-                            + [("other", t("q.usenet.not_listed"))],
-                            default=prev and prev.get("provider", "other"),
-                            footer=t("q.usenet.provider_footer"))
-            p = next((x for x in known if x["id"] == pid), {})
-            if p.get("host"):
-                host, port, tls = p["host"], p["port"], p["tls"]
-            else:
-                if p:
-                    ui.info(t("q.usenet.host_help", name=p["name"]))
-                host = ui.ask(t("q.usenet.host"), default=prev.get("host"))
-                port = int(ui.ask(t("q.usenet.port"), default=str(prev.get("port", 563)),
-                                  validate=lambda v: _int_or_none(v, 1, 65535)))
-                tls = ui.confirm(t("q.usenet.tls"), default=prev.get("tls", True))
-            user = ui.ask(t("q.usenet.username"), default=prev.get("username"))
-            same = host == prev.get("host")
-            return pid, host, port, tls, user, _ask_secret(ui, t("q.usenet.password"),
-                                                       prev.get("password") if same else None)
-
-        pid, host, port, tls, user, password = _checked(ui, ask, lambda pid, *rest: checks.nntp(*rest))
-        plan = int(ui.ask(t("q.usenet.plan_connections"),
-                          default=str(prev.get("plan_connections") or prev.get("connections", 20)),
-                          validate=lambda v: _int_or_none(v, 1, 100)))
-        conns = used_connections(plan)
-        ui.info(t("q.usenet.uses", count=conns))
-        if conns < FEW_CONNECTIONS:
-            ui.warn(t("q.usenet.few_connections"))
-        entry = {"host": host, "port": port, "tls": tls, "username": user, "password": password,
-                 "connections": conns, "plan_connections": plan, "role": role}
-        if pid != "other":
-            entry["provider"] = pid
-        providers.append(entry)
-        for backup, primary, level, network in nntp.same_backbone_warnings(providers):
-            if backup in (host, next((x["name"] for x in known if x["id"] == pid), None)):
-                key = "check.nntp.same_backbone" if level == "network" else "check.nntp.same_owner"
-                ui.warn(t(key, backup=backup, primary=primary, backbone=network))
+        providers.append(ask_provider(ui, checks, prev, role, providers))
         if len(providers) == 1:
             show_backbones(ui, providers)
         if not ui.confirm(t("q.usenet.another"), default=len(providers) < len(old)):
             break
     data["usenet"] = {"providers": providers}
+
+
+def ask_indexer(ui: Prompter, checks, prev: dict, taken: set[str]) -> dict:
+    """One indexer (checked live, limits read or asked); `taken`: lower-case names in use
+    (Prowlarr knows the indexers by name)."""
+    name = ui.ask(t("q.indexers.name"), default=prev.get("name"),
+                  validate=lambda v: t("answers.err.duplicate") if v.strip().lower() in taken
+                  else (None if v.strip() else t("ui.required"))).strip()
+
+    def ask():
+        raw = ui.ask(t("q.indexers.url"), default=prev.get("url"), validate=_validator(normalise_newznab_url))
+        url = normalise_newznab_url(raw)
+        if raw.strip().rstrip("/").lower().endswith("/api"):
+            ui.info(t("q.indexers.api_removed"))
+        same = url == prev.get("url")  # never send an old key to another address
+        return url, _ask_secret(ui, t("q.indexers.key"), prev.get("api_key") if same else None,
+                                      optional=True)
+
+    while True:
+        url, key = ask()
+        result = checks.newznab(url, key)
+        if result.ok or result.key != "check.newznab.down":
+            (ui.ok if result.ok else ui.fail)(t(result.key, **result.params))
+            if result.ok:
+                unchecked = False
+                break
+            continue
+        ui.warn(t(result.key, **result.params))
+        choice = ui.choose(t("q.indexers.down_q"), [("retry", t("q.indexers.down_retry")),
+                                                   ("keep", t("q.indexers.down_keep")),
+                                                   ("change", t("q.indexers.down_change"))])
+        while choice == "retry":  # ask the same address again, then the same choice
+            result = checks.newznab(url, key)
+            if result.ok or result.key != "check.newznab.down":
+                break
+            ui.warn(t(result.key, **result.params))
+            choice = ui.choose(t("q.indexers.down_q"), [("retry", t("q.indexers.down_retry")),
+                                                       ("keep", t("q.indexers.down_keep")),
+                                                       ("change", t("q.indexers.down_change"))])
+        if choice == "keep":
+            unchecked = True
+            break
+        if choice == "retry":
+            (ui.ok if result.ok else ui.fail)(t(result.key, **result.params))
+            if result.ok:
+                unchecked = False
+                break
+    api, grab = (None, None) if unchecked else checks.newznab_limits(url, key)
+    if api or grab:
+        ui.ok(t("q.indexers.limits_found", api=api or t("q.indexers.unlimited"),
+                grab=grab or t("q.indexers.unlimited")))
+    else:
+        ui.info(t("q.indexers.limits_help"))
+        if prev.get("daily_api_limit") or prev.get("daily_grab_limit"):
+            ui.hint(t("q.indexers.limit_zero"))
+        api = _ask_limit(ui, "q.indexers.limit", prev.get("daily_api_limit"))
+        grab = _ask_limit(ui, "q.indexers.grab_limit", prev.get("daily_grab_limit"))
+    return {"name": name, "url": url, "api_key": key, "daily_api_limit": api, "daily_grab_limit": grab,
+            **({"unchecked": True} if unchecked else {})}
+
+
+def ask_indexer_roles(ui: Prompter, indexers: list[dict], old: list[dict]) -> None:
+    """With more than one indexer: which are main and which fallback indexers (at least one main)."""
+    if len(indexers) < 2:
+        for ix in indexers:
+            ix.pop("fallback", None)
+        return
+    ui.info(t("q.indexers.tiers"))
+    for ix in indexers:
+        prev = next((o for o in old if o.get("name") == ix["name"]), None)
+        limit = ix["daily_api_limit"]  # suggestion: a small daily limit makes a fallback
+        main = not prev.get("fallback") if prev else limit is None or limit >= 100
+        ix["fallback"] = not ui.confirm(t("q.indexers.is_main", name=ix["name"]), default=main)
+    if all(ix["fallback"] for ix in indexers):
+        ui.warn(t("q.indexers.no_main"))
+        for ix in indexers:
+            ix["fallback"] = False
 
 
 def ask_indexers(ui: Prompter, data: dict, checks) -> None:
@@ -280,77 +363,13 @@ def ask_indexers(ui: Prompter, data: dict, checks) -> None:
     indexers = []
     while True:
         prev = old[len(indexers)] if len(indexers) < len(old) else {}
-        taken = {ix["name"].lower() for ix in indexers}  # Prowlarr knows the indexers by name
-        name = ui.ask(t("q.indexers.name"), default=prev.get("name"),
-                      validate=lambda v: t("answers.err.duplicate") if v.strip().lower() in taken
-                      else (None if v.strip() else t("ui.required"))).strip()
-
-        def ask():
-            raw = ui.ask(t("q.indexers.url"), default=prev.get("url"), validate=_validator(normalise_newznab_url))
-            url = normalise_newznab_url(raw)
-            if raw.strip().rstrip("/").lower().endswith("/api"):
-                ui.info(t("q.indexers.api_removed"))
-            same = url == prev.get("url")  # never send an old key to another address
-            return url, _ask_secret(ui, t("q.indexers.key"), prev.get("api_key") if same else None,
-                                          optional=True)
-
-        while True:
-            url, key = ask()
-            result = checks.newznab(url, key)
-            if result.ok or result.key != "check.newznab.down":
-                (ui.ok if result.ok else ui.fail)(t(result.key, **result.params))
-                if result.ok:
-                    unchecked = False
-                    break
-                continue
-            ui.warn(t(result.key, **result.params))
-            choice = ui.choose(t("q.indexers.down_q"), [("retry", t("q.indexers.down_retry")),
-                                                       ("keep", t("q.indexers.down_keep")),
-                                                       ("change", t("q.indexers.down_change"))])
-            while choice == "retry":  # ask the same address again, then the same choice
-                result = checks.newznab(url, key)
-                if result.ok or result.key != "check.newznab.down":
-                    break
-                ui.warn(t(result.key, **result.params))
-                choice = ui.choose(t("q.indexers.down_q"), [("retry", t("q.indexers.down_retry")),
-                                                           ("keep", t("q.indexers.down_keep")),
-                                                           ("change", t("q.indexers.down_change"))])
-            if choice == "keep":
-                unchecked = True
-                break
-            if choice == "retry":
-                (ui.ok if result.ok else ui.fail)(t(result.key, **result.params))
-                if result.ok:
-                    unchecked = False
-                    break
-        api, grab = (None, None) if unchecked else checks.newznab_limits(url, key)
-        if api or grab:
-            ui.ok(t("q.indexers.limits_found", api=api or t("q.indexers.unlimited"),
-                    grab=grab or t("q.indexers.unlimited")))
-        else:
-            ui.info(t("q.indexers.limits_help"))
-            if prev.get("daily_api_limit") or prev.get("daily_grab_limit"):
-                ui.hint(t("q.indexers.limit_zero"))
-            api = _ask_limit(ui, "q.indexers.limit", prev.get("daily_api_limit"))
-            grab = _ask_limit(ui, "q.indexers.grab_limit", prev.get("daily_grab_limit"))
-        indexers.append({"name": name, "url": url, "api_key": key,
-                         "daily_api_limit": api, "daily_grab_limit": grab, **({"unchecked": True} if unchecked else {})})
+        indexers.append(ask_indexer(ui, checks, prev, {ix["name"].lower() for ix in indexers}))
         if all(ix.get("unchecked") for ix in indexers):
             ui.warn(t("q.indexers.need_one"))
             continue
         if not ui.confirm(t("q.indexers.another"), default=len(indexers) < len(old)):
             break
-    if len(indexers) > 1:
-        ui.info(t("q.indexers.tiers"))
-        for ix in indexers:
-            prev = next((o for o in old if o.get("name") == ix["name"]), None)
-            limit = ix["daily_api_limit"]  # suggestion: a small daily limit makes a fallback
-            main = not prev.get("fallback") if prev else limit is None or limit >= 100
-            ix["fallback"] = not ui.confirm(t("q.indexers.is_main", name=ix["name"]), default=main)
-        if all(ix["fallback"] for ix in indexers):
-            ui.warn(t("q.indexers.no_main"))
-            for ix in indexers:
-                ix["fallback"] = False
+    ask_indexer_roles(ui, indexers, old)
     data["indexers"] = indexers
 
 

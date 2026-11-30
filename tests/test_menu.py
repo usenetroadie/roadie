@@ -84,11 +84,11 @@ class MenuTest(MenuBase):
         self.assertIn("Faster setup", text)
 
     def test_menu_lists_items_and_exits(self):
-        self.assertEqual(menu.run(self.env, self.ui("0\n"), actions={"change": lambda e, u: 0,
-                                                                     "update": lambda e, u: 0}), 0)
+        actions = {k: (lambda e, u: 0) for k in ("change", "update", "backups", "usenet")}
+        self.assertEqual(menu.run(self.env, self.ui("0\n"), actions=actions), 0)
         text = self.out.getvalue()
-        for key in ("menu.access", "menu.code", "menu.status", "menu.restart", "menu.people", "menu.change",
-                    "menu.backup", "menu.update", "menu.explain"):
+        for key in ("menu.access", "menu.code", "menu.status", "menu.restart", "menu.people", "menu.usenet",
+                    "menu.change", "menu.backups", "menu.update", "menu.explain"):
             self.assertIn(i18n.t(key), text)
         self.assertIn("[0] " + i18n.t("menu.exit"), text)
         self.assertLess(text.index(i18n.t("menu.access")), text.index(i18n.t("menu.explain")))
@@ -101,9 +101,9 @@ class MenuTest(MenuBase):
 
     def test_injected_action_is_used(self):
         calls = []
-        items = [i.key for i in menu.ITEMS if i.key != "ssh"]
-        number = items.index("change") + 1
-        menu.run(self.env, self.ui(f"{number}\n\n0\n"), actions={"change": lambda e, u: calls.append(1) or 0})
+        actions = {"change": lambda e, u: calls.append(1) or 0}
+        number = [i.key for i, _ in menu.visible_items(self.env, actions)].index("change") + 1
+        menu.run(self.env, self.ui(f"{number}\n\n0\n"), actions=actions)
         self.assertEqual(calls, [1])
 
     def test_new_item_needs_one_entry(self):
@@ -123,9 +123,9 @@ class MenuTest(MenuBase):
             secrets.set("new.secret", "NEW")
             return 0
         api = FakeApi()
-        keys = [i.key for i in menu.ITEMS if i.key != "ssh"]
         actions = {"change": change, "update": lambda e, u: 0,
                    "people": lambda env, ui: menu.people_menu(env, ui, lambda e: api)}
+        keys = [i.key for i, _ in menu.visible_items(self.env, actions)]
         text = f"{keys.index('change') + 1}\n\n{keys.index('people') + 1}\n1\nAnna\n1\n\n0\n"
         loader = lambda: Env(self.paths, State(self.paths.state_file), SecretStore(self.paths.secrets_file))  # noqa: E731
         menu.run(self.env, self.ui(text), actions, reload=loader)

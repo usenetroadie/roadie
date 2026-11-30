@@ -506,3 +506,56 @@ class RestoreRunningTest(unittest.TestCase):
             self.assertEqual(backup.restore_running(env, self.archive, self.key), 1)
         rw.assert_not_called()
         env.compose.assert_not_called()
+
+
+class DeleteBackupTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from roadie.paths import Paths
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.dir = root / "home/admin/backups"
+        self.dir.mkdir(parents=True)
+        self.env = mock.Mock()
+        self.env.paths = Paths(root)
+        self.files = []
+        for i, name in enumerate(["roadie-backup-2026-11-20.tar.age", "roadie-backup-2026-11-27.tar.age"]):
+            f = self.dir / name
+            f.write_text(name)
+            (self.dir / (name + ".sha256")).write_text("x")
+            import os
+            os.utime(f, (1000 + i, 1000 + i))
+            self.files.append(f)
+        self.saved = {"backup.json": {"file": str(self.files[1]), "time": "2026-11-27T04:07:00", "size_mb": 1}}
+        self.env.load_json.side_effect = lambda name: dict(self.saved.get(name, {}))
+        self.env.save_json.side_effect = lambda name, data: self.saved.__setitem__(name, data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_delete_removes_file_and_checksum_and_points_to_the_newest_left(self):
+        from unittest import mock
+        from roadie.ops import backup
+        with mock.patch.object(backup, "backup_dir", return_value=self.dir), \
+                mock.patch.object(backup, "published", return_value=None), \
+                mock.patch.object(backup, "publish_latest") as publish:
+            backup.delete(self.env, self.files[1])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()),
+                         ["roadie-backup-2026-11-20.tar.age", "roadie-backup-2026-11-20.tar.age.sha256"])
+        self.assertEqual(self.saved["backup.json"]["file"], str(self.files[0]))
+        publish.assert_called_once_with(self.env, self.files[0])
+
+    def test_published_copy_of_a_deleted_backup_goes(self):
+        from unittest import mock
+        from roadie.ops import backup
+        copy = self.dir.parent / "published-copy.tar.age"
+        copy.write_text("x")
+        copy_named = copy.with_name(self.files[0].name)
+        copy.rename(copy_named)
+        with mock.patch.object(backup, "backup_dir", return_value=self.dir), \
+                mock.patch.object(backup, "published", return_value=copy_named), \
+                mock.patch.object(backup, "publish_latest"):
+            backup.delete(self.env, self.files[0])
+        self.assertFalse(copy_named.exists())
