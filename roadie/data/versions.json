@@ -1,7 +1,7 @@
 {
   "_note": "Only these versions are installed. A version is 'tested' once the end-to-end test passed with it.",
   "components": {
-    "traefik": {"image": "traefik", "tag": "v3.7.20", "tested": true},
+    "traefik": {"image": "traefik", "tag": "v3.8.0", "tested": false},
     "authelia": {"image": "ghcr.io/authelia/authelia", "tag": "4.39.28", "tested": true},
     "aiostreams": {"image": "ghcr.io/viren070/aiostreams", "tag": "v2.38.1", "tested": true},
     "prowlarr": {"image": "ghcr.io/hotio/prowlarr", "tag": "release-3.1.0.5799", "tested": true},

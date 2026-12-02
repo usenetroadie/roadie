@@ -380,7 +380,7 @@ publishes ports – and only on IPv4 (`0.0.0.0`), see the note at the end of thi
 name: "stack"
 services:
   traefik:
-    image: "traefik:v3.7.20"
+    image: "traefik:v3.8.0"
     restart: "always"
     mem_limit: "256m"
     logging:
