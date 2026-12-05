@@ -18,7 +18,7 @@ def manage(lines, data, secrets=()):
 class UsenetMenuTest(unittest.TestCase):
     def test_back_changes_nothing(self):
         before = stored_answers()
-        changed, data, _ = manage(["8"], stored_answers())
+        changed, data, _ = manage(["9"], stored_answers())
         self.assertFalse(changed)
         self.assertEqual(data, before)
 
@@ -50,7 +50,7 @@ class UsenetMenuTest(unittest.TestCase):
         self.assertEqual(len(data["usenet"]["providers"]), 1)
 
     def test_add_an_indexer_as_fallback(self):
-        lines = ["4", "Spare", "https://spare.example.com", "", "", "n"]  # name, url, limits, not main
+        lines = ["5", "Spare", "https://spare.example.com", "", "", "n"]  # name, url, limits, not main
         changed, data, _ = manage(lines, stored_answers(), ["SPAREKEY"])
         self.assertTrue(changed)
         self.assertEqual([(ix["name"], ix.get("fallback")) for ix in data["indexers"]],
@@ -60,10 +60,25 @@ class UsenetMenuTest(unittest.TestCase):
         data = stored_answers()
         data["indexers"].append({**data["indexers"][0], "name": "Spare", "fallback": True})
         data["indexers"][0]["fallback"] = False
-        changed, data, _ = manage(["6", "1", "y"], data)
+        changed, data, _ = manage(["7", "1", "y"], data)
         self.assertTrue(changed)
         self.assertEqual([(ix["name"], ix.get("fallback")) for ix in data["indexers"]], [("Spare", None)])
 
     def test_back_inside_a_pick(self):
-        changed, _, _ = manage(["2", "2", "8"], stored_answers())  # change provider -> Back -> Back
+        changed, _, _ = manage(["2", "2", "9"], stored_answers())  # change provider -> Back -> Back
         self.assertFalse(changed)
+
+    def test_make_a_backup_the_main_provider(self):
+        data = stored_answers()
+        first = data["usenet"]["providers"][0]
+        data["usenet"]["providers"] += [{**first, "username": "second", "role": "backup"},
+                                        {**first, "username": "third", "role": "backup"}]
+        changed, data, _ = manage(["4", "2"], data)  # pick the second backup
+        self.assertTrue(changed)
+        self.assertEqual([(p["username"], p["role"]) for p in data["usenet"]["providers"]],
+                         [("third", "primary"), ("user", "backup"), ("second", "backup")])
+
+    def test_make_primary_needs_a_backup(self):
+        changed, data, out = manage(["4"], stored_answers())
+        self.assertFalse(changed)
+        self.assertIn("no backup provider", out)

@@ -1,12 +1,12 @@
 """Menu "Usenet and indexers": add, change or remove one provider or indexer at a time,
-or set the Easynews account. Only the answers change here; the caller applies them like
+make a backup the main provider, or set the Easynews account. Only the answers change here; the caller applies them like
 "Change settings" (only the changed part is written)."""
 
 from roadie import questions
 from roadie.i18n import t
 from roadie.ui import Prompter
 
-ACTIONS = ["add_provider", "change_provider", "remove_provider",
+ACTIONS = ["add_provider", "change_provider", "remove_provider", "make_primary",
            "add_indexer", "change_indexer", "remove_indexer", "easynews", "back"]
 
 
@@ -66,6 +66,18 @@ def manage(ui: Prompter, data: dict, checks) -> bool:
     if action == "remove_provider" and len(providers) == 1:
         ui.warn(t("usenet.last_provider"))
         return False
+    if action == "make_primary":  # swap main and backup without typing the logins again
+        backups = [i for i, p in enumerate(providers) if p["role"] == "backup"]
+        if not backups:
+            ui.warn(t("usenet.no_backup"))
+            return False
+        i = _pick(ui, t("usenet.pick_provider"),
+                  [(providers[j]["host"], f"{providers[j]['host']} ({providers[j]['username']})") for j in backups])
+        if i is None:
+            return False
+        providers.insert(0, providers.pop(backups[i]))
+        _set_roles(providers)
+        return True
     if action == "remove_indexer" and len(indexers) == 1:
         ui.warn(t("usenet.last_indexer"))
         return False

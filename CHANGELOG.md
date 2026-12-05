@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [semantic versioning](https://semver.org).
 
+## 0.8.0 – 2026-12-05
+
+- *Usenet and indexers* can make a backup provider your main one, without typing the logins
+  again. The AIOStreams dashboard cannot change this, because roadie sets the providers.
+
 ## 0.7.1 – 2026-11-30
 
 - AIOMetadata 4.2.3, Prowlarr 3.1, Redis 8.12.0 and Traefik 3.7.20 (fixes three security issues).
