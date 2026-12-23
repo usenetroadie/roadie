@@ -380,7 +380,7 @@ publishes ports – and only on IPv4 (`0.0.0.0`), see the note at the end of thi
 name: "stack"
 services:
   traefik:
-    image: "traefik:v3.7.20"
+    image: "traefik:v3.8.3"
     restart: "always"
     mem_limit: "256m"
     logging:
@@ -436,7 +436,7 @@ services:
       - "./secrets/authelia:/secrets:ro"
       - "./data/authelia:/data"
   aiostreams:
-    image: "ghcr.io/viren070/aiostreams:v2.38.1"
+    image: "ghcr.io/viren070/aiostreams:v2.39.2"
     restart: "always"
     mem_limit: "1536m"
     logging:
@@ -466,7 +466,7 @@ services:
       prowlarr:
         condition: "service_healthy"
   prowlarr:
-    image: "ghcr.io/hotio/prowlarr:release-3.1.0.5799"
+    image: "ghcr.io/hotio/prowlarr:release-3.2.1.5871"
     restart: "always"
     mem_limit: "512m"
     logging:
@@ -496,7 +496,7 @@ services:
     volumes:
       - "./data/prowlarr:/config"
   aiometadata:
-    image: "ghcr.io/cedya77/aiometadata:4.2.3"
+    image: "ghcr.io/cedya77/aiometadata:4.3.2"
     restart: "always"
     mem_limit: "768m"
     logging:
@@ -529,7 +529,7 @@ services:
       aiometadata-redis:
         condition: "service_healthy"
   aiometadata-redis:
-    image: "redis:8.12.0-alpine"
+    image: "redis:8.12.2-alpine"
     restart: "always"
     mem_limit: "256m"
     logging:
